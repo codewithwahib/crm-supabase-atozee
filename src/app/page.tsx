@@ -26,14 +26,19 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  
-  // Error state ki jagah ab Toast state use karenge
+
+  // Toast state
   const [toast, setToast] = useState<ToastState | null>(null);
 
   // Toast dikhane ka function
   const showToast = (text: string, type: "success" | "error" = "error") => {
     setToast({ id: Date.now(), text, type });
-    setTimeout(() => setToast(null), 4000); // 4 second baad gayab
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  // Username input handler — pura username hamesha lowercase
+  const handleUsernameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setUsername(e.target.value.toLowerCase());
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -67,11 +72,10 @@ function LoginForm() {
 
       showToast("Login successful!", "success");
 
-      // Success ke baad /home par bhejein
       setTimeout(() => {
         router.replace("/home");
         router.refresh();
-      }, 600); // Thoda delay taaki user toast dekh sake
+      }, 600);
 
     } catch (err) {
       showToast("Something went wrong. Please try again.", "error");
@@ -82,7 +86,7 @@ function LoginForm() {
 
   return (
     <div className={`${manrope.className} min-h-screen bg-white text-black flex relative`}>
-      
+
       {/* TOAST NOTIFICATION COMPONENT */}
       {toast && (
         <div
@@ -127,31 +131,47 @@ function LoginForm() {
           <form onSubmit={handleLogin} className="space-y-6">
             <div>
               <label className={labelClass}>Username:</label>
-              <input 
-                type="text" 
-                value={username} 
-                onChange={(e) => setUsername(e.target.value)} 
-                className={inputClass} 
-                placeholder="Enter Username" 
-                disabled={loading} 
-                autoFocus 
+              <input
+                type="text"
+                value={username}
+                onChange={handleUsernameChange}
+                className={inputClass}
+                placeholder="Enter Username"
+                disabled={loading}
+                autoFocus
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    document.getElementById("password-input")?.focus();
+                  }
+                }}
               />
             </div>
 
             <div>
               <label className={labelClass}>Password:</label>
               <div className="relative">
-                <input 
-                  type={showPassword ? "text" : "password"} 
-                  value={password} 
-                  onChange={(e) => setPassword(e.target.value)} 
-                  className={`${inputClass} pr-10`} 
-                  placeholder="Enter Password" 
-                  disabled={loading} 
+                <input
+                  id="password-input"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={`${inputClass} pr-10`}
+                  placeholder="Enter Password"
+                  disabled={loading}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
                 />
-                <button 
-                  type="button" 
-                  onClick={() => setShowPassword(!showPassword)} 
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-0 top-1/2 -translate-y-1/2 p-2 hover:opacity-70 transition"
                 >
                   {showPassword ? <FiEyeOff /> : <FiEye />}
@@ -159,17 +179,23 @@ function LoginForm() {
               </div>
             </div>
 
-            {/* Purana red text error hata diya hai, kyunki ab toast aayega */}
-            
-            <div className="flex justify-end pt-4">
-              <button 
-                type="submit" 
-                disabled={loading} 
+            {/* Forgot Password (left, small + light) + Login button (right) */}
+            <div className="flex items-center justify-between pt-2">
+              <a
+                href="/forgot-password"
+                className="text-sm font-medium text-gray-400 hover:text-gray-600 transition cursor-pointer"
+              >
+                Forgot Password?
+              </a>
+
+              <button
+                type="submit"
+                disabled={loading}
                 className="text-lg font-semibold hover:opacity-70 disabled:opacity-50 flex items-center gap-2 cursor-pointer"
               >
                 {loading ? (
                   <>
-                    <span className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin"></span> 
+                    <span className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin"></span>
                     Logging in...
                   </>
                 ) : (
@@ -178,6 +204,11 @@ function LoginForm() {
               </button>
             </div>
           </form>
+
+          {/* Developed by credit */}
+          <p className="mt-10 text-center text-xs text-gray-500">
+            Developed by <span className="font-semibold text-black">Muhammad Hassan Jaffer</span>
+          </p>
         </div>
       </div>
     </div>
