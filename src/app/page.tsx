@@ -1,199 +1,189 @@
-'use client'
+"use client";
 
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import Link from 'next/link'
-import Image from 'next/image'
-import { Roboto } from 'next/font/google'
-import { Loader, AlertCircle, User, Lock, Building, ArrowRight, Calendar, Clock, Eye, EyeOff } from 'lucide-react'
+import { useState, Suspense } from "react";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
+import { Manrope, JetBrains_Mono } from "next/font/google";
+import { FiEye, FiEyeOff } from "react-icons/fi";
 
-const roboto = Roboto({
-  weight: ['100', '300', '400', '500', '700', '900'],
-  style: ['normal', 'italic'],
-  subsets: ['latin'],
-  display: 'swap',
-})
+const manrope = Manrope({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
+const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
 
-export default function EmployeeLoginPage() {
-  const router = useRouter()
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [isLoading, setIsLoading] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
+const labelClass = "block text-base font-medium text-black mb-1.5";
+const inputClass = `${jetbrainsMono.className} w-full bg-transparent border-0 border-b border-gray-300 px-0 py-3 text-base text-black focus:outline-none focus:border-black transition disabled:opacity-40`;
 
-  // Check if already logged in
-  useEffect(() => {
-    const employeeData = localStorage.getItem('employeeData')
-    if (employeeData) {
-      try {
-        const data = JSON.parse(employeeData)
-        if (data.employeeId) {
-          router.push(`/dashboard/${data.employeeId}`)
-        }
-      } catch (e) {
-        console.error('Error parsing employee data:', e)
-      }
+// Toast Type Definition
+interface ToastState {
+  id: number;
+  text: string;
+  type: "success" | "error";
+}
+
+function LoginForm() {
+  const router = useRouter();
+
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  
+  // Error state ki jagah ab Toast state use karenge
+  const [toast, setToast] = useState<ToastState | null>(null);
+
+  // Toast dikhane ka function
+  const showToast = (text: string, type: "success" | "error" = "error") => {
+    setToast({ id: Date.now(), text, type });
+    setTimeout(() => setToast(null), 4000); // 4 second baad gayab
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!username.trim()) {
+      showToast("Username is required", "error");
+      return;
     }
-  }, [router])
+    if (!password) {
+      showToast("Password is required", "error");
+      return;
+    }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError('')
-    setIsLoading(true)
+    setLoading(true);
+    setToast(null);
 
     try {
-      const response = await fetch('/api/auth/employee-login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ username, password }),
-      })
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: username.trim(), password }),
+      });
 
-      const data = await response.json()
+      const data = await res.json();
 
-      if (!response.ok || !data.success) {
-        setError('Invalid username or password')
-        setIsLoading(false)
-        return
+      if (!res.ok || !data.success) {
+        showToast(data.error || "Invalid username or password", "error");
+        return;
       }
 
-      // Save employee data to localStorage
-      localStorage.setItem('employeeData', JSON.stringify({
-        employeeId: data.employeeId,
-        fullName: data.fullName,
-        department: data.department,
-        position: data.position,
-        role: 'employee',
-        loginTime: new Date().toISOString()
-      }))
+      showToast("Login successful!", "success");
 
-      // Redirect to employee dashboard
-      router.push(`/dashboard/${data.employeeId}`)
-      
+      // Success ke baad /home par bhejein
+      setTimeout(() => {
+        router.replace("/home");
+        router.refresh();
+      }, 600); // Thoda delay taaki user toast dekh sake
+
     } catch (err) {
-      setError('An error occurred. Please try again.')
-      console.error('Login error:', err)
+      showToast("Something went wrong. Please try again.", "error");
     } finally {
-      setIsLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   return (
-    <div className={`min-h-screen bg-gray-50 flex items-center justify-center p-4 ${roboto.className}`}>
-      <div className="max-w-md w-full">
-        {/* Logo & Header */}
-        <div className="text-center mb-8">
-          <div className="flex justify-center mb-4">
-            <div className="relative w-56 h-28">
-              <Image
-                src="/logo.png"
-                alt="Company Logo"
-                fill
-                className="object-contain"
-                priority
+    <div className={`${manrope.className} min-h-screen bg-white text-black flex relative`}>
+      
+      {/* TOAST NOTIFICATION COMPONENT */}
+      {toast && (
+        <div
+          key={toast.id}
+          role="status"
+          aria-live="polite"
+          className={`fixed top-5 right-5 z-50 flex items-center gap-3 max-w-sm rounded-xl border px-4 py-3 text-sm font-medium shadow-xl transition ${
+            toast.type === "success"
+              ? "bg-black text-white border-black"
+              : "bg-white text-red-700 border-red-300"
+          }`}
+        >
+          <span>{toast.text}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Close notification"
+            className={`ml-1 text-base leading-none hover:opacity-70 transition cursor-pointer ${
+              toast.type === "success" ? "text-white" : "text-red-700"
+            }`}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {/* Left Side Image */}
+      <div className="hidden lg:flex lg:w-1/2 h-screen items-center justify-center p-10 border-r">
+        <Image src="/login.png" alt="Login" width={500} height={500} className="object-contain" priority />
+      </div>
+
+      {/* Right Side Form */}
+      <div className="w-full lg:w-1/2 flex items-center justify-center px-6 py-10">
+        <div className="w-full max-w-md">
+          <div className="mb-8">
+            <Image src="/logo.png" alt="Logo" width={240} height={80} className="object-contain object-left" priority />
+          </div>
+
+          <h1 className="text-xl font-bold mb-8">A to Zee Switchgear Engineering (SMC) Pvt Ltd.</h1>
+          <h2 className="text-lg font-semibold mb-6">Login</h2>
+
+          <form onSubmit={handleLogin} className="space-y-6">
+            <div>
+              <label className={labelClass}>Username:</label>
+              <input 
+                type="text" 
+                value={username} 
+                onChange={(e) => setUsername(e.target.value)} 
+                className={inputClass} 
+                placeholder="Enter Username" 
+                disabled={loading} 
+                autoFocus 
               />
             </div>
-          </div>
-          <h1 className="text-3xl font-bold text-[#0071BD] tracking-wider">
-            Employee Login
-          </h1>
-        </div>
 
-        {/* Login Card */}
-        <div className="bg-white shadow-sm p-6 md:p-8">
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Username Field */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 tracking-wide mb-2">
-                Username
-              </label>
+              <label className={labelClass}>Password:</label>
               <div className="relative">
-                <User className="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                <input
-                  type="text"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 focus:ring-2 focus:ring-[#0071BD] focus:border-transparent outline-none shadow-sm bg-white text-gray-900 placeholder-gray-400"
-                  placeholder="Enter your username"
-                  required
-                  disabled={isLoading}
+                <input 
+                  type={showPassword ? "text" : "password"} 
+                  value={password} 
+                  onChange={(e) => setPassword(e.target.value)} 
+                  className={`${inputClass} pr-10`} 
+                  placeholder="Enter Password" 
+                  disabled={loading} 
                 />
-              </div>
-            </div>
-
-            {/* Password Field with Eye Button */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 tracking-wide mb-2">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-12 py-3 border border-gray-300 focus:ring-2 focus:ring-[#0071BD] focus:border-transparent outline-none shadow-sm bg-white text-gray-900 placeholder-gray-400"
-                  placeholder="Enter your password"
-                  required
-                  disabled={isLoading}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition"
-                  disabled={isLoading}
+                <button 
+                  type="button" 
+                  onClick={() => setShowPassword(!showPassword)} 
+                  className="absolute right-0 top-1/2 -translate-y-1/2 p-2 hover:opacity-70 transition"
                 >
-                  {showPassword ? (
-                    <EyeOff className="w-5 h-5" />
-                  ) : (
-                    <Eye className="w-5 h-5" />
-                  )}
+                  {showPassword ? <FiEyeOff /> : <FiEye />}
                 </button>
               </div>
             </div>
 
-            {/* Error Message */}
-            {error && (
-              <div className="bg-red-50 border border-red-200 p-3 flex items-start gap-2">
-                <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
-                <p className="text-sm text-red-700 tracking-wide">{error}</p>
-              </div>
-            )}
-
-            {/* Submit Button - Now shows loading spinner inside button */}
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-3 bg-[#0071BD] text-white hover:bg-[#005a96] transition flex items-center justify-center gap-2 tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isLoading ? (
-                <>
-                  <Loader className="w-5 h-5 animate-spin" />
-                  <span>Signing in...</span>
-                </>
-              ) : (
-                <>
-                  <span>Sign in</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-
-            {/* Footer */}
-            <div className="mt-6 text-center space-y-2">
-              <p className="text-xs text-gray-400 tracking-wide">
-                © 2026 All rights reserved
-              </p>
-              <p className="text-[11px] text-gray-400 tracking-wide">
-                System and Software generated by{' '}
-                <span className="font-medium text-[#0071BD]">Muhammad Hassan Jaffer</span>
-              </p>
+            {/* Purana red text error hata diya hai, kyunki ab toast aayega */}
+            
+            <div className="flex justify-end pt-4">
+              <button 
+                type="submit" 
+                disabled={loading} 
+                className="text-lg font-semibold hover:opacity-70 disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+              >
+                {loading ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin"></span> 
+                    Logging in...
+                  </>
+                ) : (
+                  "Login >"
+                )}
+              </button>
             </div>
           </form>
         </div>
       </div>
     </div>
-  )
+  );
+}
+
+export default function LoginPage() {
+  return <Suspense fallback={<div>Loading...</div>}><LoginForm /></Suspense>;
 }
